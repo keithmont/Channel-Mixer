@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Reallocation Simulator</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --card: #21253a;
+            --border: #2e3350;
+            --accent: #6c63ff;
+            --accent2: #00d4aa;
+            --text: #e8eaf6;
+            --muted: #8892b0;
+            --red: #ff6b6b;
+            --green: #00d4aa;
+            --yellow: #ffd166;
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-sans);
+            line-height: 1.5;
+            padding-bottom: 40px;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--surface);
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .logo span {
+            color: var(--accent);
+        }
+
+        .badge {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        /* Layout */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Summary Bar */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1rem;
+        }
+
+        .stat-card {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.25rem;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        .stat-delta {
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .delta-up { color: var(--green); }
+        .delta-down { color: var(--red); }
+
+        /* Main Row */
+        .main-row {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .main-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card-container {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.5rem;
+            overflow: hidden;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        th {
+            text-align: left;
+            color: var(--muted);
+            font-weight: 500;
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid var(--border);
+            resize: horizontal;
+            overflow: auto;
+            min-width: 80px;
+        }
+
+        td {
+            text-align: left;
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .editable-input {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text);
+            font-family: inherit;
+            font-size: inherit;
+            width: 100%;
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: border-color 0.2s;
+        }
+
+        .editable-input:hover {
+            border-color: var(--border);
+        }
+
+        .editable-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            background: rgba(108, 99, 255, 0.05);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .channel-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-delete {
+            color: var(--muted);
+            cursor: pointer;
+            transition: color 0.2s;
+            background: none;
+            border: none;
+            font-size: 1.1rem;
+        }
+
+        .btn-delete:hover {
+            color: var(--red);
+        }
+
+        .btn-add {
+            width: 100%;
+            padding: 0.75rem;
+            margin-top: 1rem;
+            background: transparent;
+            border: 1px dashed var(--accent2);
+            color: var(--accent2);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+
+        .btn-add:hover {
+            background: rgba(0, 212, 170, 0.05);
+        }
+
+        /* Scenario Manager */
+        .scenario-manager {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .scenario-list {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+
+        .scenario-pill {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .scenario-pill:hover {
+            border-color: var(--accent);
+        }
+
+        .scenario-pill.active {
+            background: rgba(108, 99, 255, 0.1);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .btn-delete-scenario {
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .btn-delete-scenario:hover {
+            color: var(--red);
+        }
+
+        /* Simulator Panel */
+        .simulator-panel {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.5rem;
+        }
+
+        .sim-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .total-budget-input-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .total-budget-input-group label {
+            color: var(--muted);
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .input-currency {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 0.5rem 0.75rem;
+            border-radius: 8px;
+            font-weight: 600;
+            width: 140px;
+        }
+
+        .remaining-label {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .sliders-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+            margin-bottom: 2rem;
+        }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .slider-info {
+            min-width: 180px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .lock-btn {
+            background: none;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            transition: color 0.2s;
+        }
+
+        .lock-btn.locked {
+            color: var(--yellow);
+        }
+
+        .marginal-indicator {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--muted);
+            margin-left: auto;
+            font-family: var(--font-mono);
+        }
+
+        .marginal-high { color: var(--green); }
+        .marginal-low { color: var(--red); }
+
+        .slider-container {
+            flex-grow: 1;
+            position: relative;
+        }
+
+        .slider-meta {
+            min-width: 240px;
+            text-align: right;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .slider-meta b {
+            color: var(--text);
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: var(--border);
+            border-radius: 3px;
+            background-image: linear-gradient(var(--accent), var(--accent));
+            background-size: var(--pct) 100%;
+            background-repeat: no-repeat;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            -webkit-appearance: none;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        .btn-ghost:hover {
+            background: var(--border);
+            color: var(--text);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            border: 1px solid var(--accent);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        /* Results Table */
+        .results-table-container {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1.5rem;
+            overflow-x: auto;
+        }
+
+        .results-table tr.totals-row {
+            border-top: 2px solid var(--accent);
+            background: rgba(108, 99, 255, 0.08);
+            font-weight: 700;
+        }
+
+        .results-table tr.totals-row td {
+            border-bottom: none;
+            padding: 1rem 0.5rem;
+        }
+
+        .bold { font-weight: 700; }
+        .accent-text { color: var(--accent); }
+
+        .footer-note {
+            margin-top: 1.5rem;
+            color: var(--muted);
+            font-size: 0.75rem;
+            text-align: center;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 2rem;
+            width: 90%;
+            max-width: 600px;
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 1.5rem;
+        }
+
+        #previewChartWrapper {
+            height: 300px;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">Budget <span>Reallocation</span> Simulator</div>
+    <div class="badge">BETA</div>
+</header>
+
+<div class="container">
+    <!-- Summary Bar -->
+    <div class="summary-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total Budget</div>
+            <div class="stat-value" id="stat-budget">$0 <span class="stat-delta" id="delta-budget">0%</span></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Projected Revenue</div>
+            <div class="stat-value" id="stat-revenue">$0 <span class="stat-delta" id="delta-revenue">0%</span></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Blended ROAS</div>
+            <div class="stat-value" id="stat-roas">0.00x <span class="stat-delta" id="delta-roas">+0.00</span></div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Conversions</div>
+            <div class="stat-value" id="stat-conv">0 <span class="stat-delta" id="delta-conv">0%</span></div>
+        </div>
+    </div>
+
+    <!-- Scenario Manager -->
+    <div class="scenario-manager">
+        <div class="card-title">
+            Scenario Manager
+            <div class="btn-group">
+                <button class="btn btn-ghost" onclick="saveScenario()">Save Current</button>
+                <button class="btn btn-ghost" onclick="exportToCSV()">Export CSV</button>
+            </div>
+        </div>
+        <div class="scenario-list" id="scenarioList">
+            <!-- Scenarios will appear here -->
+        </div>
+    </div>
+
+    <!-- Main Row -->
+    <div class="main-row">
+        <!-- Channel Setup -->
+        <div class="card-container">
+            <div class="card-title">Channel Setup</div>
+            <table id="setupTable">
+                <thead>
+                    <tr>
+                        <th>Channel</th>
+                        <th>Budget/mo</th>
+                        <th>ROAS</th>
+                        <th>Model</th>
+                        <th title="Saturation Factor (Power-law exponent)">Sat.</th>
+                        <th title="Maximum Budget Capacity">Max Cap.</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="setupBody">
+                    <!-- Dynamic Rows -->
+                </tbody>
+            </table>
+            <button class="btn-add" onclick="addChannel()">+ Add Channel</button>
+        </div>
+
+        <!-- Chart -->
+        <div class="card-container">
+            <div class="card-title">Live Comparison</div>
+            <div id="chartWrapper">
+                <canvas id="comparisonChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulator Panel -->
+    <div class="simulator-panel">
+        <div class="card-title">
+            Adjust Budgets
+            <div class="btn-group">
+                <select id="optimizationTarget" class="input-currency" style="width: 180px; font-size: 0.8rem;">
+                    <option value="revenue">Maximize Revenue</option>
+                    <option value="roas">Max Rev (Min 3.0x ROAS)</option>
+                </select>
+                <button class="btn btn-ghost" onclick="setAsBaseline()">Set as Baseline</button>
+                <button class="btn btn-ghost" onclick="resetSim()">Reset</button>
+                <button class="btn btn-primary" onclick="autoOptimize()">⚡ Auto-Optimize</button>
+            </div>
+        </div>
+
+        <div class="sim-header">
+            <div class="total-budget-input-group">
+                <label>Total Budget Pool</label>
+                <input type="number" id="totalBudgetInput" class="input-currency" value="35000" oninput="handleTotalBudgetChange()">
+            </div>
+            <div class="remaining-label" id="remainingLabel">Fully allocated</div>
+        </div>
+
+        <div class="sliders-grid" id="slidersGrid">
+            <!-- Dynamic Sliders -->
+        </div>
+
+        <div class="footer-note">
+            ⚙️ Model uses a power-law diminishing returns curve (R = a·B^0.75) calibrated to your current spend & ROAS. Auto-Optimize distributes budget using marginal ROI equalization across channels.
+        </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="results-table-container">
+        <div class="card-title">Channel-Level Results</div>
+        <table class="results-table">
+            <thead>
+                <tr>
+                    <th>Channel</th>
+                    <th>Budget Before</th>
+                    <th>Budget After</th>
+                    <th>Revenue Before</th>
+                    <th>Revenue After</th>
+                    <th>ROAS After</th>
+                    <th>Δ Revenue</th>
+                    <th>Δ Budget %</th>
+                </tr>
+            </thead>
+            <tbody id="resultsBody">
+                <!-- Dynamic Rows -->
+            </tbody>
+            <tfoot id="resultsFoot">
+                <!-- Totals Row -->
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<div class="modal-overlay" id="previewModal">
+    <div class="modal">
+        <span class="modal-close" onclick="closePreview()">✕</span>
+        <div class="card-title" id="previewTitle">Saturation Curve Preview</div>
+        <div id="previewChartWrapper">
+            <canvas id="previewChart"></canvas>
+        </div>
+        <div class="footer-note" style="text-align: left; margin-top: 1rem;">
+            This curve shows how revenue scales with budget for the selected model. The dot represents your current spend and revenue.
+        </div>
+    </div>
+</div>
+
+<script>
+    // Configuration & State
+    const COLORS = ['#6c63ff','#00d4aa','#ffd166','#ff6b6b','#a78bfa','#38bdf8','#fb923c','#e879f9'];
+    
+    function hexToRgba(hex, alpha) {
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+    
+    let defaultChannels = [
+        { id: 1, name: 'Paid Search', budget: 12000, roas: 4.2, cpa: 28, simBudget: 12000, saturation: 0.75, maxCapacity: 50000, locked: false, modelType: 'power' },
+        { id: 2, name: 'Paid Social', budget: 9000, roas: 2.8, cpa: 42, simBudget: 9000, saturation: 0.75, maxCapacity: 40000, locked: false, modelType: 'power' },
+        { id: 3, name: 'Email', budget: 1500, roas: 14.0, cpa: 8, simBudget: 1500, saturation: 0.75, maxCapacity: 5000, locked: false, modelType: 'power' },
+        { id: 4, name: 'SEO / Content', budget: 4000, roas: 3.5, cpa: 32, simBudget: 4000, saturation: 0.75, maxCapacity: 15000, locked: false, modelType: 'power' },
+        { id: 5, name: 'Display', budget: 3000, roas: 1.5, cpa: 75, simBudget: 3000, saturation: 0.75, maxCapacity: 20000, locked: false, modelType: 'power' },
+        { id: 6, name: 'YouTube', budget: 3000, roas: 2.4, cpa: 52, simBudget: 3000, saturation: 0.75, maxCapacity: 25000, locked: false, modelType: 'power' },
+        { id: 7, name: 'Affiliate', budget: 2500, roas: 5.1, cpa: 22, simBudget: 2500, saturation: 0.75, maxCapacity: 10000, locked: false, modelType: 'power' }
+    ];
+
+    let channels = JSON.parse(localStorage.getItem('budgetSim_channels')) || defaultChannels;
+    let scenarios = JSON.parse(localStorage.getItem('budgetSim_scenarios')) || [];
+
+    let totalBudget = channels.reduce((sum, ch) => sum + ch.simBudget, 0);
+    let chart = null;
+    let previewChart = null;
+
+    // Diminishing Returns Model
+    function getModelParams(ch) {
+        const B_curr = Math.max(ch.budget, 1);
+        const R_curr = ch.budget * ch.roas;
+        const sat = ch.saturation || 0.75;
+        const type = ch.modelType || 'power';
+
+        if (type === 'power') {
+            return { a: R_curr / Math.pow(B_curr, sat), sat };
+        } else if (type === 'log') {
+            return { a: R_curr / Math.log(B_curr + 1) };
+        } else if (type === 'hill') {
+            // Fix s=2, k=B_curr (half-saturation at current spend)
+            const s = 2;
+            const k = B_curr;
+            const L = R_curr * (Math.pow(k, s) + Math.pow(B_curr, s)) / Math.pow(B_curr, s);
+            return { L, k, s };
+        } else if (type === 'exp') {
+            // Fix L = 2 * current revenue
+            const L = 2 * R_curr;
+            const k = -Math.log(1 - R_curr / L) / B_curr;
+            return { L, k };
+        }
+        return { a: R_curr / Math.pow(B_curr, sat), sat };
+    }
+
+    function revModel(ch, B) {
+        const p = getModelParams(ch);
+        const type = ch.modelType || 'power';
+        const budget = Math.max(B, 0);
+
+        if (type === 'power') return p.a * Math.pow(budget, p.sat);
+        if (type === 'log') return p.a * Math.log(budget + 1);
+        if (type === 'hill') return (p.L * Math.pow(budget, p.s)) / (Math.pow(p.k, p.s) + Math.pow(budget, p.s));
+        if (type === 'exp') return p.L * (1 - Math.exp(-p.k * budget));
+        return 0;
+    }
+
+    function marginalRev(ch, B) {
+        const p = getModelParams(ch);
+        const type = ch.modelType || 'power';
+        const budget = Math.max(B, 1);
+
+        if (type === 'power') return p.sat * p.a * Math.pow(budget, p.sat - 1);
+        if (type === 'log') return p.a / (budget + 1);
+        if (type === 'hill') {
+            const num = p.L * p.s * Math.pow(p.k, p.s) * Math.pow(budget, p.s - 1);
+            const den = Math.pow(Math.pow(p.k, p.s) + Math.pow(budget, p.s), 2);
+            return num / den;
+        }
+        if (type === 'exp') return p.L * p.k * Math.exp(-p.k * budget);
+        return 0;
+    }
+
+    function getAConv(ch) {
+        return (ch.budget / ch.cpa) / Math.pow(Math.max(ch.budget, 1), 0.70);
+    }
+
+    function convModel(ch, B) {
+        const a_conv = getAConv(ch);
+        return a_conv * Math.pow(Math.max(B, 1), 0.70);
+    }
+
+    // Formatting
+    const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const fmtK = (v) => v >= 1000 ? '$' + (v / 1000).toFixed(0) + 'k' : '$' + v;
+
+    // Core Logic
+    function updateAll() {
+        updateRemainingLabel();
+        updateResultsTable();
+        updateSummary();
+        updateChart();
+        updateMarginalIndicators();
+        localStorage.setItem('budgetSim_channels', JSON.stringify(channels));
+    }
+
+    function rebuildAll(resetSimulation = false) {
+        if (resetSimulation) {
+            channels.forEach(ch => ch.simBudget = ch.budget);
+            totalBudget = channels.reduce((sum, ch) => sum + ch.budget, 0);
+        }
+        
+        document.getElementById('totalBudgetInput').value = totalBudget;
+
+        renderSetupTable();
+        renderSliders();
+        renderScenarios();
+        updateAll();
+    }
+
+    function handleSliderInput(id, val, el) {
+        const ch = channels.find(c => c.id === id);
+        ch.simBudget = parseInt(val);
+        updateAll();
+        
+        // Update specific slider meta text for performance
+        const meta = document.getElementById(`meta-${id}`);
+        if (meta) {
+            meta.innerHTML = `Was: ${fmt.format(ch.budget)} → <b>${fmt.format(ch.simBudget)}</b> | ${fmt.format(revModel(ch, ch.simBudget))} rev`;
+        }
+
+        // Update slider background gradient
+        const maxVal = ch.maxCapacity || totalBudget;
+        const pct = (ch.simBudget / maxVal) * 100;
+        el.style.setProperty('--pct', `${pct}%`);
+    }
+
+    function handleTotalBudgetChange() {
+        const val = parseInt(document.getElementById('totalBudgetInput').value) || 0;
+        totalBudget = val;
+        updateAll();
+        // Re-render sliders to update max values if needed
+        renderSliders();
+    }
+
+    function updateChannelData(id, field, val) {
+        const ch = channels.find(c => c.id === id);
+        if (field === 'name' || field === 'modelType') ch[field] = val;
+        else ch[field] = parseFloat(val);
+        
+        // If we change baseline budget, also update simBudget if it was matching
+        if (field === 'budget') {
+            ch.simBudget = ch.budget;
+            totalBudget = channels.reduce((sum, c) => sum + c.simBudget, 0);
+            document.getElementById('totalBudgetInput').value = totalBudget;
+        }
+        
+        rebuildAll();
+    }
+
+    function addChannel() {
+        const newId = channels.length > 0 ? Math.max(...channels.map(c => c.id)) + 1 : 1;
+        channels.push({
+            id: newId,
+            name: 'New Channel',
+            budget: 1000,
+            roas: 2.0,
+            cpa: 50,
+            simBudget: 1000,
+            saturation: 0.75,
+            maxCapacity: 10000,
+            locked: false
+        });
+        rebuildAll();
+    }
+
+    function deleteChannel(id) {
+        channels = channels.filter(c => c.id !== id);
+        rebuildAll();
+    }
+
+    function resetSim() {
+        rebuildAll(true);
+    }
+
+    function previewCurve(id) {
+        const ch = channels.find(c => c.id === id);
+        document.getElementById('previewTitle').innerText = `${ch.name} - ${(ch.modelType || 'power').toUpperCase()} Saturation Curve`;
+        document.getElementById('previewModal').style.display = 'flex';
+        
+        const ctx = document.getElementById('previewChart').getContext('2d');
+        const maxB = (ch.maxCapacity || ch.budget * 3) * 1.5;
+        const steps = 50;
+        const lineData = [];
+        
+        for (let i = 0; i <= steps; i++) {
+            const b = (maxB / steps) * i;
+            lineData.push({ x: b, y: revModel(ch, b) });
+        }
+
+        if (previewChart) previewChart.destroy();
+        
+        previewChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                datasets: [
+                    {
+                        label: 'Revenue',
+                        data: lineData,
+                        borderColor: COLORS[channels.indexOf(ch) % COLORS.length],
+                        backgroundColor: hexToRgba(COLORS[channels.indexOf(ch) % COLORS.length], 0.1),
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Current Spend',
+                        data: [{ x: ch.budget, y: ch.budget * ch.roas }],
+                        backgroundColor: '#fff',
+                        borderColor: COLORS[channels.indexOf(ch) % COLORS.length],
+                        borderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 8,
+                        showLine: false,
+                        type: 'scatter'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => `Budget: ${fmt.format(context.parsed.x)} | Revenue: ${fmt.format(context.parsed.y)}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        type: 'linear',
+                        title: { display: true, text: 'Budget', color: '#8892b0' },
+                        grid: { color: '#2e3350' },
+                        ticks: { color: '#8892b0', callback: (v) => fmtK(v) }
+                    },
+                    y: {
+                        title: { display: true, text: 'Revenue', color: '#8892b0' },
+                        grid: { color: '#2e3350' },
+                        ticks: { color: '#8892b0', callback: (v) => fmtK(v) }
+                    }
+                }
+            }
+        });
+    }
+
+    function closePreview() {
+        document.getElementById('previewModal').style.display = 'none';
+    }
+
+    function renderSetupTable() {
+        const tbody = document.getElementById('setupBody');
+        tbody.innerHTML = '';
+        channels.forEach((ch, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="channel-cell">
+                    <span class="dot" style="background-color: ${COLORS[idx % COLORS.length]}"></span>
+                    <input type="text" class="editable-input" value="${ch.name}" onchange="updateChannelData(${ch.id}, 'name', this.value)">
+                </td>
+                <td><input type="number" class="editable-input" value="${ch.budget}" onchange="updateChannelData(${ch.id}, 'budget', this.value)"></td>
+                <td><input type="number" step="0.1" class="editable-input" value="${ch.roas}" onchange="updateChannelData(${ch.id}, 'roas', this.value)"></td>
+                <td>
+                    <select class="editable-input" onchange="updateChannelData(${ch.id}, 'modelType', this.value)">
+                        <option value="power" ${ch.modelType === 'power' ? 'selected' : ''}>Power Law</option>
+                        <option value="hill" ${ch.modelType === 'hill' ? 'selected' : ''}>Hill (Sigmoid)</option>
+                        <option value="log" ${ch.modelType === 'log' ? 'selected' : ''}>Logarithmic</option>
+                        <option value="exp" ${ch.modelType === 'exp' ? 'selected' : ''}>Exponential</option>
+                    </select>
+                </td>
+                <td><input type="number" step="0.01" class="editable-input" value="${ch.saturation || 0.75}" onchange="updateChannelData(${ch.id}, 'saturation', this.value)"></td>
+                <td><input type="number" class="editable-input" value="${ch.maxCapacity || 50000}" onchange="updateChannelData(${ch.id}, 'maxCapacity', this.value)"></td>
+                <td>
+                    <div style="display: flex; gap: 4px;">
+                        <button class="btn-delete" style="font-size: 0.9rem;" onclick="previewCurve(${ch.id})" title="Preview Curve">📈</button>
+                        <button class="btn-delete" onclick="deleteChannel(${ch.id})">✕</button>
+                    </div>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderSliders() {
+        const grid = document.getElementById('slidersGrid');
+        grid.innerHTML = '';
+        channels.forEach((ch, idx) => {
+            const row = document.createElement('div');
+            row.className = 'slider-row';
+            const maxVal = ch.maxCapacity || totalBudget;
+            const pct = (ch.simBudget / maxVal) * 100;
+            row.innerHTML = `
+                <div class="slider-info">
+                    <button class="lock-btn ${ch.locked ? 'locked' : ''}" onclick="toggleLock(${ch.id})" title="${ch.locked ? 'Unlock' : 'Lock'} channel">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            ${ch.locked ? '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>' : '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path>'}
+                        </svg>
+                    </button>
+                    <span class="dot" style="background-color: ${COLORS[idx % COLORS.length]}"></span>
+                    ${ch.name}
+                    <span id="marg-${ch.id}" class="marginal-indicator">M-ROI: 0.00</span>
+                </div>
+                <div class="slider-container">
+                    <input type="range" min="0" max="${maxVal}" step="100" value="${ch.simBudget}" 
+                           style="--pct: ${pct}%"
+                           oninput="handleSliderInput(${ch.id}, this.value, this)">
+                </div>
+                <div class="slider-meta" id="meta-${ch.id}">
+                    Was: ${fmt.format(ch.budget)} → <b>${fmt.format(ch.simBudget)}</b> | ${fmt.format(revModel(ch, ch.simBudget))} rev
+                </div>
+            `;
+            grid.appendChild(row);
+        });
+    }
+
+    function updateMarginalIndicators() {
+        const mrois = channels.map(ch => marginalRev(ch, ch.simBudget));
+        const maxMroi = Math.max(...mrois);
+        const minMroi = Math.min(...mrois);
+
+        channels.forEach((ch, idx) => {
+            const el = document.getElementById(`marg-${ch.id}`);
+            if (!el) return;
+            const mroi = mrois[idx];
+            el.innerText = `M-ROI: ${mroi.toFixed(2)}`;
+            
+            el.classList.remove('marginal-high', 'marginal-low');
+            if (mroi === maxMroi && mroi > minMroi) el.classList.add('marginal-high');
+            if (mroi === minMroi && mroi < maxMroi) el.classList.add('marginal-low');
+        });
+    }
+
+    function toggleLock(id) {
+        const ch = channels.find(c => c.id === id);
+        ch.locked = !ch.locked;
+        rebuildAll();
+    }
+
+    function setAsBaseline() {
+        channels.forEach(ch => {
+            ch.budget = ch.simBudget;
+            ch.roas = ch.simBudget > 0 ? revModel(ch, ch.simBudget) / ch.simBudget : ch.roas;
+        });
+        rebuildAll();
+    }
+
+    function saveScenario() {
+        const name = prompt("Enter scenario name:", `Scenario ${scenarios.length + 1}`);
+        if (!name) return;
+        scenarios.push({
+            name,
+            data: channels.map(ch => ({ id: ch.id, simBudget: ch.simBudget }))
+        });
+        localStorage.setItem('budgetSim_scenarios', JSON.stringify(scenarios));
+        renderScenarios();
+    }
+
+    function renderScenarios() {
+        const list = document.getElementById('scenarioList');
+        list.innerHTML = '';
+        scenarios.forEach((s, idx) => {
+            const pill = document.createElement('div');
+            pill.className = 'scenario-pill';
+            pill.innerHTML = `
+                <span onclick="loadScenario(${idx})">${s.name}</span>
+                <span class="btn-delete-scenario" onclick="deleteScenario(${idx})">✕</span>
+            `;
+            list.appendChild(pill);
+        });
+    }
+
+    function loadScenario(idx) {
+        const s = scenarios[idx];
+        s.data.forEach(sd => {
+            const ch = channels.find(c => c.id === sd.id);
+            if (ch) ch.simBudget = sd.simBudget;
+        });
+        rebuildAll();
+    }
+
+    function deleteScenario(idx) {
+        scenarios.splice(idx, 1);
+        localStorage.setItem('budgetSim_scenarios', JSON.stringify(scenarios));
+        renderScenarios();
+    }
+
+    function exportToCSV() {
+        let csv = "Channel,Budget Before,Budget After,Revenue Before,Revenue After,ROAS After\n";
+        channels.forEach(ch => {
+            const revBef = ch.budget * ch.roas;
+            const revAft = revModel(ch, ch.simBudget);
+            const roasAft = ch.simBudget > 0 ? revAft / ch.simBudget : 0;
+            csv += `"${ch.name}",${ch.budget},${ch.simBudget},${revBef.toFixed(2)},${revAft.toFixed(2)},${roasAft.toFixed(2)}\n`;
+        });
+        
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.setAttribute('hidden', '');
+        a.setAttribute('href', url);
+        a.setAttribute('download', 'budget_reallocation.csv');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+
+    function autoOptimize() {
+        const target = document.getElementById('optimizationTarget').value;
+        const iterations = 1000;
+        const step = 200;
+        
+        // Respect locks and capacity
+        let tempBudgets = channels.map(ch => ({ id: ch.id, b: ch.simBudget, locked: ch.locked, max: ch.maxCapacity || Infinity }));
+        
+        for (let i = 0; i < iterations; i++) {
+            let bestIdx = -1;
+            let bestMarg = -Infinity;
+            let worstIdx = -1;
+            let worstMarg = Infinity;
+            
+            tempBudgets.forEach((tb, idx) => {
+                if (tb.locked) return;
+                const ch = channels.find(c => c.id === tb.id);
+                const m = marginalRev(ch, tb.b);
+                
+                // If target is ROAS, we might adjust marginal logic slightly, 
+                // but marginal ROI equalization is generally the path to max efficiency.
+                
+                if (m > bestMarg && tb.b + step <= tb.max) {
+                    bestMarg = m;
+                    bestIdx = idx;
+                }
+                if (m < worstMarg && tb.b >= step) {
+                    worstMarg = m;
+                    worstIdx = idx;
+                }
+            });
+            
+            if (bestIdx !== -1 && worstIdx !== -1 && bestIdx !== worstIdx) {
+                tempBudgets[bestIdx].b += step;
+                tempBudgets[worstIdx].b -= step;
+            }
+        }
+
+        // Apply and normalize
+        const currentSum = tempBudgets.reduce((s, tb) => s + tb.b, 0);
+        const scale = totalBudget / currentSum;
+        
+        channels.forEach(ch => {
+            if (ch.locked) return;
+            const tb = tempBudgets.find(t => t.id === ch.id);
+            ch.simBudget = Math.min(ch.maxCapacity || Infinity, Math.round((tb.b * scale) / 100) * 100);
+        });
+
+        // Final check for ROAS constraint if selected
+        if (target === 'roas') {
+            let currentRev = channels.reduce((s, ch) => s + revModel(ch, ch.simBudget), 0);
+            let currentBud = channels.reduce((s, ch) => s + ch.simBudget, 0);
+            let currentRoas = currentRev / currentBud;
+
+            if (currentRoas < 3.0) {
+                // Iteratively pull from lowest marginal until ROAS hits 3.0
+                for (let i = 0; i < 100; i++) {
+                    let worstIdx = -1;
+                    let worstMarg = Infinity;
+                    channels.forEach((ch, idx) => {
+                        if (ch.locked || ch.simBudget < 500) return;
+                        const m = marginalRev(ch, ch.simBudget);
+                        if (m < worstMarg) {
+                            worstMarg = m;
+                            worstIdx = idx;
+                        }
+                    });
+                    if (worstIdx !== -1) {
+                        channels[worstIdx].simBudget -= 500;
+                        currentRev = channels.reduce((s, ch) => s + revModel(ch, ch.simBudget), 0);
+                        currentBud = channels.reduce((s, ch) => s + ch.simBudget, 0);
+                        if (currentRev / currentBud >= 3.0) break;
+                    }
+                }
+            }
+        }
+        
+        rebuildAll();
+    }
+
+    function updateRemainingLabel() {
+        const currentTotal = channels.reduce((sum, ch) => sum + ch.simBudget, 0);
+        const diff = totalBudget - currentTotal;
+        const el = document.getElementById('remainingLabel');
+        
+        if (Math.abs(diff) < 10) {
+            el.innerText = 'Fully allocated';
+            el.style.color = 'var(--muted)';
+        } else if (diff > 0) {
+            el.innerText = `${fmt.format(diff)} remaining to allocate`;
+            el.style.color = 'var(--accent2)';
+        } else {
+            el.innerText = `${fmt.format(Math.abs(diff))} over budget`;
+            el.style.color = 'var(--red)';
+        }
+    }
+
+    function updateSummary() {
+        const baseBudget = channels.reduce((sum, ch) => sum + ch.budget, 0);
+        const simBudgetTotal = channels.reduce((sum, ch) => sum + ch.simBudget, 0);
+        
+        const baseRev = channels.reduce((s, ch) => s + (ch.budget * ch.roas), 0);
+        const simRev = channels.reduce((s, ch) => s + revModel(ch, ch.simBudget), 0);
+        
+        const baseConv = channels.reduce((s, ch) => s + (ch.budget / ch.cpa), 0);
+        const simConv = channels.reduce((s, ch) => s + convModel(ch, ch.simBudget), 0);
+        
+        const baseRoas = baseBudget > 0 ? baseRev / baseBudget : 0;
+        const simRoas = simBudgetTotal > 0 ? simRev / simBudgetTotal : 0;
+
+        // Budget Stat
+        document.getElementById('stat-budget').innerHTML = `${fmt.format(simBudgetTotal)} <span class="stat-delta ${simBudgetTotal >= baseBudget ? 'delta-up' : 'delta-down'}">${((simBudgetTotal/baseBudget - 1)*100).toFixed(1)}%</span>`;
+        
+        // Revenue Stat
+        document.getElementById('stat-revenue').innerHTML = `${fmt.format(simRev)} <span class="stat-delta ${simRev >= baseRev ? 'delta-up' : 'delta-down'}">${((simRev/baseRev - 1)*100).toFixed(1)}%</span>`;
+        
+        // ROAS Stat
+        const roasDiff = simRoas - baseRoas;
+        document.getElementById('stat-roas').innerHTML = `${simRoas.toFixed(2)}x <span class="stat-delta ${roasDiff >= 0 ? 'delta-up' : 'delta-down'}">${roasDiff >= 0 ? '+' : ''}${roasDiff.toFixed(2)}</span>`;
+        
+        // Conv Stat
+        document.getElementById('stat-conv').innerHTML = `${Math.round(simConv).toLocaleString()} <span class="stat-delta ${simConv >= baseConv ? 'delta-up' : 'delta-down'}">${((simConv/baseConv - 1)*100).toFixed(1)}%</span>`;
+    }
+
+    function updateResultsTable() {
+        const tbody = document.getElementById('resultsBody');
+        tbody.innerHTML = '';
+        
+        let totalBef = 0, totalAft = 0, totalRevBef = 0, totalRevAft = 0;
+
+        channels.forEach(ch => {
+            const revBef = ch.budget * ch.roas;
+            const revAft = revModel(ch, ch.simBudget);
+            const roasAft = ch.simBudget > 0 ? revAft / ch.simBudget : 0;
+            const deltaRev = revAft - revBef;
+            const deltaBudPct = ch.budget > 0 ? (ch.simBudget / ch.budget - 1) * 100 : 0;
+
+            totalBef += ch.budget;
+            totalAft += ch.simBudget;
+            totalRevBef += revBef;
+            totalRevAft += revAft;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${ch.name}</td>
+                <td>${fmt.format(ch.budget)}</td>
+                <td class="bold">${fmt.format(ch.simBudget)}</td>
+                <td>${fmt.format(revBef)}</td>
+                <td class="bold">${fmt.format(revAft)}</td>
+                <td>${roasAft.toFixed(2)}x</td>
+                <td class="${deltaRev >= 0 ? 'delta-up' : 'delta-down'}">${deltaRev >= 0 ? '+' : ''}${fmt.format(deltaRev)}</td>
+                <td class="${deltaBudPct >= 0 ? 'delta-up' : 'delta-down'}">${deltaBudPct >= 0 ? '+' : ''}${deltaBudPct.toFixed(1)}%</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        const tfoot = document.getElementById('resultsFoot');
+        const totalRoasAft = totalAft > 0 ? totalRevAft / totalAft : 0;
+        const totalRoasBef = totalBef > 0 ? totalRevBef / totalBef : 0;
+        const totalDeltaRev = totalRevAft - totalRevBef;
+        const totalDeltaBudPct = totalBef > 0 ? (totalAft / totalBef - 1) * 100 : 0;
+
+        tfoot.innerHTML = `
+            <tr class="totals-row">
+                <td>⬡ Totals</td>
+                <td>${fmt.format(totalBef)}</td>
+                <td>${fmt.format(totalAft)}</td>
+                <td>${fmt.format(totalRevBef)}</td>
+                <td>${fmt.format(totalRevAft)}</td>
+                <td><span class="accent-text">${totalRoasAft.toFixed(2)}x</span> <small style="color: var(--muted); font-weight: 400">(was ${totalRoasBef.toFixed(2)}x)</small></td>
+                <td class="${totalDeltaRev >= 0 ? 'delta-up' : 'delta-down'}">${totalDeltaRev >= 0 ? '+' : ''}${fmt.format(totalDeltaRev)}</td>
+                <td class="${totalDeltaBudPct >= 0 ? 'delta-up' : 'delta-down'}">${totalDeltaBudPct >= 0 ? '+' : ''}${totalDeltaBudPct.toFixed(1)}%</td>
+            </tr>
+        `;
+    }
+
+    function updateChart() {
+        const labels = channels.map(ch => ch.name);
+        const dataBefore = channels.map(ch => ch.budget);
+        const dataAfter = channels.map(ch => ch.simBudget);
+        
+        const colorsAfter = channels.map((_, idx) => COLORS[idx % COLORS.length]);
+        const colorsBefore = channels.map((_, idx) => hexToRgba(COLORS[idx % COLORS.length], 0.3));
+
+        if (!chart) {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Before',
+                            data: dataBefore,
+                            backgroundColor: colorsBefore,
+                            borderColor: colorsAfter,
+                            borderWidth: 1,
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'After',
+                            data: dataAfter,
+                            backgroundColor: colorsAfter,
+                            borderColor: colorsAfter,
+                            borderWidth: 1,
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: '#1a1d27',
+                            titleColor: '#e8eaf6',
+                            bodyColor: '#e8eaf6',
+                            borderColor: '#2e3350',
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + fmt.format(context.raw);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#8892b0', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { color: '#2e3350' },
+                            ticks: {
+                                color: '#8892b0',
+                                font: { size: 10 },
+                                callback: function(value) { return fmtK(value); }
+                            }
+                        }
+                    }
+                }
+            });
+        } else {
+            chart.data.labels = labels;
+            chart.data.datasets[0].data = dataBefore;
+            chart.data.datasets[0].backgroundColor = colorsBefore;
+            chart.data.datasets[0].borderColor = colorsAfter;
+            chart.data.datasets[1].data = dataAfter;
+            chart.data.datasets[1].backgroundColor = colorsAfter;
+            chart.data.datasets[1].borderColor = colorsAfter;
+            chart.update('none');
+        }
+    }
+
+    // Initialize
+    window.onload = () => {
+        rebuildAll();
+    };
+</script>
+
+</body>
+</html>
